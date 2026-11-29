@@ -201,7 +201,7 @@ private fun MainScreen() {
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Horizon Alexa Timer Widget",
+                            text = "Horizon Timer Widget for Alexa",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -231,7 +231,7 @@ private fun MainScreen() {
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Horizon Alexa Timer Widget",
+                                text = "Horizon Timer Widget for Alexa",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -539,7 +539,7 @@ private fun MainScreen() {
                             } else {
                                 Toast.makeText(
                                     context,
-                                    "Long-press your home screen and add \"Horizon Alexa Timer Widget\" from Widgets.",
+                                    "Long-press your home screen and add \"Horizon Timer Widget for Alexa\" from Widgets.",
                                     Toast.LENGTH_LONG
                                 ).show()
                             }

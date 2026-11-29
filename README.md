@@ -1,6 +1,6 @@
-# Horizon Alexa Timer Widget
+# Horizon Timer Widget for Alexa
 
-An Android home screen widget and companion app that displays the current time alongside live-ticking Amazon Alexa countdown timers, finish times, and Echo device names.
+An unofficial Android home screen widget and companion app that displays the current time alongside live-ticking countdown timers, finish times, and Echo device names for Alexa.
 
 ## Features
 - **Home screen widget**: Current time in the top-right corner (`TextClock`), live countdowns (`Chronometer` in countdown mode), finish time (`4:00:00 / 12:36`), Echo device name (e.g., `Bedroom`, `Front room`), paused timer status, and one-tap refresh.
@@ -16,6 +16,6 @@ Requires **Android SDK (API 36)** and **JDK 17**:
 
 The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Notes
-- Unofficial standalone widget — not affiliated with Amazon.
+## Disclaimer
+- Amazon and Alexa are trademarks of Amazon.com, Inc. or its affiliates. This is an unofficial, independent open-source project and is not affiliated with, sponsored, or endorsed by Amazon.
 - Uses Alexa's internal `/api/notifications` endpoint, which syncs timers running on Echo / Alexa speaker devices (timers set locally on the phone Alexa app are not included by Amazon).
