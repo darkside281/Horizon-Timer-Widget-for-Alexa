@@ -3,6 +3,7 @@ package com.alexatimer.widget.ui
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.webkit.CookieManager
@@ -72,9 +73,11 @@ import com.alexatimer.widget.R
 import com.alexatimer.widget.data.AlexaFetchResult
 import com.alexatimer.widget.data.AlexaRegion
 import com.alexatimer.widget.data.AlexaTimer
+import com.alexatimer.widget.data.GitHubUpdateChecker
 import com.alexatimer.widget.data.SessionStore
 import com.alexatimer.widget.data.TimerRepository
 import com.alexatimer.widget.data.TimerStatus
+import com.alexatimer.widget.data.UpdateCheckResult
 import com.alexatimer.widget.widget.AlexaTimerWidgetProvider
 import com.alexatimer.widget.widget.TimerRefreshScheduler
 import kotlinx.coroutines.delay
@@ -125,6 +128,14 @@ private fun MainScreen() {
     var isRefreshing by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showAbout by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.1.0"
+        }.getOrDefault("1.1.0")
+    }
 
     fun reloadFromStore() {
         selectedRegion = store.region
@@ -236,7 +247,7 @@ private fun MainScreen() {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Version 1.0",
+                                text = "Version $appVersion",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -246,7 +257,7 @@ private fun MainScreen() {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Displays the current time alongside live-ticking Amazon Alexa countdown timers, finish times, and Echo device names right on your Android home screen.",
+                            text = "Displays the current time alongside live-ticking countdown timers, finish times, and Echo device names for Alexa on your Android home screen.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
@@ -255,10 +266,65 @@ private fun MainScreen() {
                             color = Color(0xFF94A3B8)
                         )
                         Text(
-                            text = "Note: Unofficial standalone widget — not affiliated with Amazon.",
+                            text = "Disclaimer: Amazon and Alexa are trademarks of Amazon.com, Inc. or its affiliates. This is an unofficial, independent open-source project not affiliated with Amazon.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF94A3B8)
                         )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                if (!isCheckingUpdate) {
+                                    isCheckingUpdate = true
+                                    updateResult = null
+                                    scope.launch {
+                                        updateResult = GitHubUpdateChecker.checkForUpdate(appVersion)
+                                        isCheckingUpdate = false
+                                    }
+                                }
+                            },
+                            enabled = !isCheckingUpdate,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isCheckingUpdate) "Checking GitHub..." else "Check for Updates")
+                        }
+
+                        when (val res = updateResult) {
+                            is UpdateCheckResult.UpToDate -> {
+                                Text(
+                                    text = "You're up to date (v${res.currentVersion}).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF2DD4BF)
+                                )
+                            }
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                Text(
+                                    text = "New version available: ${res.latestVersion}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF38BDF8)
+                                )
+                                Button(
+                                    onClick = {
+                                        val targetUrl = res.apkDownloadUrl ?: res.releasePageUrl
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
+                                        context.startActivity(intent)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Download ${res.latestVersion} APK")
+                                }
+                            }
+                            is UpdateCheckResult.Error -> {
+                                Text(
+                                    text = "Update check failed: ${res.message}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFF59E0B)
+                                )
+                            }
+                            null -> Unit
+                        }
                     }
                 },
                 confirmButton = {
