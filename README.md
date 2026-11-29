@@ -4,7 +4,7 @@
 
 # Horizon Timer Widget for Alexa
 
-A clean, fast, ad-free **Android home screen widget** built with Jetpack Compose — designed to show the current time in the corner alongside live-ticking **Amazon Alexa countdown timers**, finish times, and Echo device names.
+A clean, fast, ad-free **Android home screen widget** built with Jetpack Compose — designed to show live-ticking **Amazon Alexa countdown timers**, finish times, and Echo device names.
 
 **100% Free & Open Source · No Extra Server Required · No Ads or Telemetry · Local Session Storage · Android 8.0+**
 
@@ -16,7 +16,7 @@ A clean, fast, ad-free **Android home screen widget** built with Jetpack Compose
 
 Every feature in Horizon Timer Widget for Alexa is unlocked from day one with no subscriptions, no third-party bridges, and no tracking:
 
-- **Corner Clock & Live Countdowns** — Displays the current time in the top-right corner (`TextClock`) alongside up to 3 active Alexa timers ticking down every second natively via Android `Chronometer` with zero battery drain.
+- **Live Countdowns** — Displays up to 3 active Alexa timers ticking down every second natively via Android `Chronometer` with zero battery drain.
 - **Finish Time & Device Name** — Shows each timer's label, the Echo device it's running on (e.g., `Bedroom`, `Front room`), and the exact finish time right next to the countdown (e.g., `4:00:00 / 12:36`), automatically matching your 12h/24h system clock.
 - **Standalone Amazon Sign-In** — Sign in directly to your Amazon region (`US`, `UK`, `CA`, `DE`, `FR`, `IT`, `ES`, `AU`, `IN`, `JP`) without needing Home Assistant or an external server.
 - **Paused & Multi-Timer Support** — Clearly distinguishes running vs. paused timers and shows an overflow count when more than 3 timers are active.

@@ -262,7 +262,7 @@ private fun MainScreen() {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Displays the current time alongside live-ticking countdown timers, finish times, and Echo device names for Alexa on your Android home screen.",
+                            text = "Displays live-ticking countdown timers, finish times, and Echo device names for Alexa on your Android home screen.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(

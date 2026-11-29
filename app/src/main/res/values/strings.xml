@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Horizon Timer Widget for Alexa</string>
     <string name="widget_name">Horizon Timer Widget for Alexa</string>
-    <string name="widget_description">Shows current time in the corner and active countdown timers for Alexa</string>
+    <string name="widget_description">Shows active countdown timers, finish times, and Echo device names for Alexa</string>
     <string name="widget_header_title">HORIZON TIMERS FOR ALEXA</string>
     <string name="widget_status_ready">Ready</string>
     <string name="widget_refresh_desc">Refresh timers</string>
