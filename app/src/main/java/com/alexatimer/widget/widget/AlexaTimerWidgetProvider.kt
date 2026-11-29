@@ -1,0 +1,250 @@
+package com.alexatimer.widget.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.text.format.DateFormat
+import android.view.View
+import android.widget.RemoteViews
+import com.alexatimer.widget.R
+import com.alexatimer.widget.data.AlexaTimer
+import com.alexatimer.widget.data.SessionStore
+import com.alexatimer.widget.data.TimerRepository
+import com.alexatimer.widget.data.TimerStatus
+import com.alexatimer.widget.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class AlexaTimerWidgetProvider : AppWidgetProvider() {
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        TimerRefreshScheduler.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        TimerRefreshScheduler.cancel(context)
+    }
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        updateAllWidgets(context)
+        TimerRefreshScheduler.schedule(context)
+
+        val store = SessionStore(context)
+        if (store.isSignedIn && !store.demoModeEnabled) {
+            triggerAsyncRefresh(context)
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        when (intent.action) {
+            ACTION_MANUAL_REFRESH, ACTION_POLL_TIMERS -> {
+                triggerAsyncRefresh(context)
+            }
+        }
+    }
+
+    private fun triggerAsyncRefresh(context: Context) {
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                TimerRepository.refreshAndSave(appContext)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_MANUAL_REFRESH = "com.alexatimer.widget.ACTION_MANUAL_REFRESH"
+        const val ACTION_POLL_TIMERS = "com.alexatimer.widget.ACTION_POLL_TIMERS"
+
+        private val ROW_CONTAINER_IDS = intArrayOf(
+            R.id.timer_row_1,
+            R.id.timer_row_2,
+            R.id.timer_row_3
+        )
+        private val ROW_DOT_IDS = intArrayOf(
+            R.id.timer_dot_1,
+            R.id.timer_dot_2,
+            R.id.timer_dot_3
+        )
+        private val ROW_LABEL_IDS = intArrayOf(
+            R.id.timer_label_1,
+            R.id.timer_label_2,
+            R.id.timer_label_3
+        )
+        private val ROW_DEVICE_IDS = intArrayOf(
+            R.id.timer_device_1,
+            R.id.timer_device_2,
+            R.id.timer_device_3
+        )
+        private val ROW_CHRONO_IDS = intArrayOf(
+            R.id.timer_chrono_1,
+            R.id.timer_chrono_2,
+            R.id.timer_chrono_3
+        )
+        private val ROW_PAUSED_IDS = intArrayOf(
+            R.id.timer_paused_1,
+            R.id.timer_paused_2,
+            R.id.timer_paused_3
+        )
+
+        fun updateAllWidgets(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val component = ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
+            val ids = manager.getAppWidgetIds(component)
+            if (ids.isEmpty()) return
+
+            val views = buildRemoteViews(appContext)
+            for (id in ids) {
+                manager.updateAppWidget(id, views)
+            }
+        }
+
+        private fun buildRemoteViews(context: Context): RemoteViews {
+            val store = SessionStore(context)
+            val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers)
+
+            // Tapping the widget opens the companion app
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openAppPendingIntent = PendingIntent.getActivity(
+                context,
+                0,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+
+            // Tapping the refresh button polls Alexa immediately
+            val refreshIntent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
+                action = ACTION_MANUAL_REFRESH
+            }
+            val refreshPendingIntent = PendingIntent.getBroadcast(
+                context,
+                1,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
+
+            // Header subtitle (sync status)
+            val subtitle = when {
+                store.demoModeEnabled -> "Demo mode"
+                store.sessionExpired -> "Session expired"
+                !store.isSignedIn -> "Not signed in"
+                store.lastSyncMillis > 0L -> {
+                    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    "Synced ${fmt.format(Date(store.lastSyncMillis))}"
+                }
+                else -> "Ready"
+            }
+            views.setTextViewText(R.id.widget_subtitle, subtitle)
+
+            // Hide all timer rows initially
+            for (rowId in ROW_CONTAINER_IDS) {
+                views.setViewVisibility(rowId, View.GONE)
+            }
+            views.setViewVisibility(R.id.timer_more_text, View.GONE)
+
+            // Auth / empty states
+            if (!store.demoModeEnabled && store.sessionExpired) {
+                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.widget_empty_text,
+                    "Amazon session expired.\nTap to sign in again."
+                )
+                return views
+            }
+
+            if (!store.demoModeEnabled && !store.isSignedIn) {
+                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.widget_empty_text,
+                    "Tap to sign in to Amazon\nor enable Demo Mode."
+                )
+                return views
+            }
+
+            val nowMillis = System.currentTimeMillis()
+            val timers = store.getCachedTimers().filterNot { it.isExpired(nowMillis) }
+
+            if (timers.isEmpty()) {
+                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
+                val emptyText = if (!store.lastError.isNullOrBlank()) {
+                    "No active timers (${store.lastError})"
+                } else {
+                    "No active Alexa timers"
+                }
+                views.setTextViewText(R.id.widget_empty_text, emptyText)
+                return views
+            }
+
+            views.setViewVisibility(R.id.widget_empty_text, View.GONE)
+
+            val elapsedNow = SystemClock.elapsedRealtime()
+            val visibleCount = minOf(timers.size, ROW_CONTAINER_IDS.size)
+
+            for (i in 0 until visibleCount) {
+                val timer = timers[i]
+                views.setViewVisibility(ROW_CONTAINER_IDS[i], View.VISIBLE)
+                views.setTextViewText(ROW_LABEL_IDS[i], timer.label)
+                if (timer.deviceName.isNotBlank()) {
+                    views.setViewVisibility(ROW_DEVICE_IDS[i], View.VISIBLE)
+                    views.setTextViewText(ROW_DEVICE_IDS[i], timer.deviceName)
+                } else {
+                    views.setViewVisibility(ROW_DEVICE_IDS[i], View.GONE)
+                }
+
+                if (timer.status == TimerStatus.RUNNING) {
+                    val remaining = timer.currentRemainingMillis(nowMillis)
+                    val baseElapsed = elapsedNow + remaining
+                    val endTimePattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+                    val endTimeText = SimpleDateFormat(endTimePattern, Locale.getDefault())
+                        .format(Date(timer.endTimeMillis))
+                    views.setImageViewResource(ROW_DOT_IDS[i], R.drawable.dot_running)
+                    views.setViewVisibility(ROW_CHRONO_IDS[i], View.VISIBLE)
+                    views.setViewVisibility(ROW_PAUSED_IDS[i], View.GONE)
+                    views.setChronometerCountDown(ROW_CHRONO_IDS[i], true)
+                    views.setChronometer(ROW_CHRONO_IDS[i], baseElapsed, "%s / $endTimeText", true)
+                } else {
+                    val pausedText = "${AlexaTimer.formatDuration(timer.remainingMillis)} (Paused)"
+                    views.setImageViewResource(ROW_DOT_IDS[i], R.drawable.dot_paused)
+                    views.setViewVisibility(ROW_CHRONO_IDS[i], View.GONE)
+                    views.setViewVisibility(ROW_PAUSED_IDS[i], View.VISIBLE)
+                    views.setTextViewText(ROW_PAUSED_IDS[i], pausedText)
+                }
+            }
+
+            if (timers.size > ROW_CONTAINER_IDS.size) {
+                val extra = timers.size - ROW_CONTAINER_IDS.size
+                views.setViewVisibility(R.id.timer_more_text, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.timer_more_text,
+                    "+$extra more ${if (extra == 1) "timer" else "timers"}"
+                )
+            }
+
+            return views
+        }
+    }
+}

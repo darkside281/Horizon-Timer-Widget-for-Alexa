@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Horizon Alexa Timer Widget</string>
+    <string name="widget_name">Horizon Alexa Timer Widget</string>
+    <string name="widget_description">Shows current time in the corner and active Alexa countdown timers</string>
+    <string name="widget_header_title">HORIZON ALEXA TIMERS</string>
+    <string name="widget_status_ready">Ready</string>
+    <string name="widget_refresh_desc">Refresh Alexa timers</string>
+    <string name="widget_empty_default">Tap to sign in to Amazon</string>
+</resources>
