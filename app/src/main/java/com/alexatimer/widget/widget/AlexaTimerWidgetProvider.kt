@@ -59,6 +59,8 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 triggerAsyncRefresh(context)
             }
             ACTION_POLL_TIMERS -> {
+                // Immediately repaint from cache first so any just-expired timer disappears right at 00:00
+                updateAllWidgets(context)
                 TimerRefreshScheduler.schedule(context)
                 triggerAsyncRefresh(context)
             }
@@ -176,9 +178,11 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_subtitle, subtitle)
 
-            // Hide all timer rows initially
-            for (rowId in ROW_CONTAINER_IDS) {
-                views.setViewVisibility(rowId, View.GONE)
+            // Hide all timer rows and stop chronometers initially
+            val elapsedNow = SystemClock.elapsedRealtime()
+            for (i in ROW_CONTAINER_IDS.indices) {
+                views.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
+                views.setChronometer(ROW_CHRONO_IDS[i], elapsedNow, null, false)
             }
             views.setViewVisibility(R.id.timer_more_text, View.GONE)
 
@@ -217,7 +221,6 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
 
             views.setViewVisibility(R.id.widget_empty_text, View.GONE)
 
-            val elapsedNow = SystemClock.elapsedRealtime()
             val visibleCount = minOf(timers.size, ROW_CONTAINER_IDS.size)
 
             for (i in 0 until visibleCount) {
