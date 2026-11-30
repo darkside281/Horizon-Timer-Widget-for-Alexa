@@ -2,6 +2,7 @@ package com.alexatimer.widget.data
 
 import android.content.Context
 import com.alexatimer.widget.widget.AlexaTimerWidgetProvider
+import com.alexatimer.widget.widget.TimerRefreshScheduler
 
 object TimerRepository {
 
@@ -50,6 +51,7 @@ object TimerRepository {
                 }
                 store.saveCachedTimers(enrichedTimers)
                 AlexaTimerWidgetProvider.updateAllWidgets(context)
+                TimerRefreshScheduler.schedule(context)
                 return result.copy(timers = enrichedTimers)
             }
             is AlexaFetchResult.AuthExpired -> {

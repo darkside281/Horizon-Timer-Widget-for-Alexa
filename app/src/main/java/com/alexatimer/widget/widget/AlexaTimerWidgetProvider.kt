@@ -53,10 +53,36 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_MANUAL_REFRESH, ACTION_POLL_TIMERS -> {
+            ACTION_MANUAL_REFRESH -> {
+                showSyncingSubtitle(context)
+                TimerRefreshScheduler.schedule(context)
                 triggerAsyncRefresh(context)
             }
+            ACTION_POLL_TIMERS -> {
+                TimerRefreshScheduler.schedule(context)
+                triggerAsyncRefresh(context)
+            }
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                updateAllWidgets(context)
+                TimerRefreshScheduler.schedule(context)
+                val store = SessionStore(context)
+                if (store.isSignedIn && !store.demoModeEnabled) {
+                    triggerAsyncRefresh(context)
+                }
+            }
         }
+    }
+
+    private fun showSyncingSubtitle(context: Context) {
+        val appContext = context.applicationContext
+        val manager = AppWidgetManager.getInstance(appContext)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
+        )
+        if (ids.isEmpty()) return
+        val views = RemoteViews(appContext.packageName, R.layout.widget_alexa_timers)
+        views.setTextViewText(R.id.widget_subtitle, "Syncing...")
+        manager.partiallyUpdateAppWidget(ids, views)
     }
 
     private fun triggerAsyncRefresh(context: Context) {

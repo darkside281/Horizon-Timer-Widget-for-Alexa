@@ -30,10 +30,9 @@ object TimerRefreshScheduler {
         val pendingIntent = buildPollPendingIntent(appContext)
 
         alarmManager.cancel(pendingIntent)
-        alarmManager.setInexactRepeating(
+        alarmManager.setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME,
             SystemClock.elapsedRealtime() + intervalMillis,
-            intervalMillis,
             pendingIntent
         )
     }
