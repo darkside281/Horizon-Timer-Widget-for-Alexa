@@ -89,6 +89,12 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        AlexaTimerWidgetProvider.updateAllWidgets(this)
+        TimerRefreshScheduler.schedule(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
