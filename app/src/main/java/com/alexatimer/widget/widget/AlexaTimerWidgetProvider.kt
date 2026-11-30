@@ -122,16 +122,33 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             R.id.timer_paused_3
         )
 
-        fun updateAllWidgets(context: Context, statusOverride: String? = null) {
+        @Volatile
+        var lastUpdateStatus: String = "Not pushed yet"
+
+        fun getWidgetCount(context: Context): Int {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
             val component = ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
-            val ids = manager.getAppWidgetIds(component)
-            if (ids.isEmpty()) return
+            return manager.getAppWidgetIds(component).size
+        }
 
-            val views = buildRemoteViews(appContext, statusOverride)
-            for (id in ids) {
-                manager.updateAppWidget(id, views)
+        fun updateAllWidgets(context: Context, statusOverride: String? = null) {
+            val appContext = context.applicationContext
+            val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+            try {
+                val manager = AppWidgetManager.getInstance(appContext)
+                val component = ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
+                val ids = manager.getAppWidgetIds(component)
+                if (ids.isEmpty()) {
+                    lastUpdateStatus = "0 widgets linked (${timeFmt.format(Date())})"
+                    return
+                }
+
+                val views = buildRemoteViews(appContext, statusOverride)
+                manager.updateAppWidget(ids, views)
+                lastUpdateStatus = "Pushed to ${ids.size} widget(s) at ${timeFmt.format(Date())}"
+            } catch (e: Exception) {
+                lastUpdateStatus = "Error: ${e.javaClass.simpleName}: ${e.message}"
             }
         }
 
@@ -178,11 +195,10 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_subtitle, subtitle)
 
-            // Hide all timer rows and stop chronometers initially
+            // Hide all timer rows initially
             val elapsedNow = SystemClock.elapsedRealtime()
             for (i in ROW_CONTAINER_IDS.indices) {
                 views.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
-                views.setChronometer(ROW_CHRONO_IDS[i], elapsedNow, null, false)
             }
             views.setViewVisibility(R.id.timer_more_text, View.GONE)
 
@@ -209,6 +225,9 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             val timers = store.getCachedTimers().filterNot { it.isExpired(nowMillis) }
 
             if (timers.isEmpty()) {
+                for (i in ROW_CHRONO_IDS.indices) {
+                    views.setChronometer(ROW_CHRONO_IDS[i], elapsedNow, null, false)
+                }
                 views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
                 val emptyText = if (!store.lastError.isNullOrBlank()) {
                     "No active timers (${store.lastError})"

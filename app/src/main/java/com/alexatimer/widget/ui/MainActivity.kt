@@ -607,6 +607,12 @@ private fun MainScreen() {
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    Text(
+                        text = "Widget status: ${AlexaTimerWidgetProvider.lastUpdateStatus}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF94A3B8)
+                    )
+
                     Button(
                         onClick = {
                             val appWidgetManager = AppWidgetManager.getInstance(context)
