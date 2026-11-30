@@ -60,13 +60,13 @@
 
         <ImageButton
             android:id="@+id/widget_refresh_btn"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:background="@android:color/transparent"
+            android:background="@drawable/refresh_btn_background"
             android:contentDescription="@string/widget_refresh_desc"
-            android:padding="4dp"
+            android:padding="9dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_refresh" />
     </RelativeLayout>
@@ -78,6 +78,14 @@
         android:layout_marginBottom="8dp"
         android:contentDescription="@null"
         android:src="@drawable/horizon_rim_divider" />
+
+    <!-- Body Container (tapping opens the app) -->
+    <LinearLayout
+        android:id="@+id/widget_body_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
     <!-- Empty / Sign-In Status -->
     <TextView
@@ -306,5 +314,7 @@
         android:textColor="#94A3B8"
         android:textSize="11sp"
         android:visibility="gone" />
+
+    </LinearLayout>
 
 </LinearLayout>

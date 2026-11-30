@@ -93,7 +93,7 @@ class SessionStore(context: Context) {
             .putLong(KEY_LAST_SYNC_MILLIS, syncTimeMillis)
             .putBoolean(KEY_SESSION_EXPIRED, false)
             .putString(KEY_LAST_ERROR, null)
-            .apply()
+            .commit()
     }
 
     fun getCachedTimers(): List<AlexaTimer> {

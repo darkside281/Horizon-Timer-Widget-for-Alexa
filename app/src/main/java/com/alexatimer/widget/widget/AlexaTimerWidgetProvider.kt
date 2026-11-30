@@ -54,7 +54,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_MANUAL_REFRESH -> {
-                showSyncingSubtitle(context)
+                updateAllWidgets(context, statusOverride = "Syncing...")
                 TimerRefreshScheduler.schedule(context)
                 triggerAsyncRefresh(context)
             }
@@ -71,18 +71,6 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 }
             }
         }
-    }
-
-    private fun showSyncingSubtitle(context: Context) {
-        val appContext = context.applicationContext
-        val manager = AppWidgetManager.getInstance(appContext)
-        val ids = manager.getAppWidgetIds(
-            ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
-        )
-        if (ids.isEmpty()) return
-        val views = RemoteViews(appContext.packageName, R.layout.widget_alexa_timers)
-        views.setTextViewText(R.id.widget_subtitle, "Syncing...")
-        manager.partiallyUpdateAppWidget(ids, views)
     }
 
     private fun triggerAsyncRefresh(context: Context) {
@@ -132,24 +120,24 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             R.id.timer_paused_3
         )
 
-        fun updateAllWidgets(context: Context) {
+        fun updateAllWidgets(context: Context, statusOverride: String? = null) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
             val component = ComponentName(appContext, AlexaTimerWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(component)
             if (ids.isEmpty()) return
 
-            val views = buildRemoteViews(appContext)
+            val views = buildRemoteViews(appContext, statusOverride)
             for (id in ids) {
                 manager.updateAppWidget(id, views)
             }
         }
 
-        private fun buildRemoteViews(context: Context): RemoteViews {
+        private fun buildRemoteViews(context: Context, statusOverride: String? = null): RemoteViews {
             val store = SessionStore(context)
             val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers)
 
-            // Tapping the widget opens the companion app
+            // Tapping the header title or body opens the companion app (kept separate from the refresh button)
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -159,22 +147,24 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_header_left, openAppPendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_body_container, openAppPendingIntent)
 
             // Tapping the refresh button polls Alexa immediately
             val refreshIntent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
                 action = ACTION_MANUAL_REFRESH
+                setPackage(context.packageName)
             }
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
-                1,
+                1002,
                 refreshIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
 
             // Header subtitle (sync status)
-            val subtitle = when {
+            val subtitle = statusOverride ?: when {
                 store.demoModeEnabled -> "Demo mode"
                 store.sessionExpired -> "Session expired"
                 !store.isSignedIn -> "Not signed in"
