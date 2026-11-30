@@ -162,7 +162,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 store.sessionExpired -> "Session expired"
                 !store.isSignedIn -> "Not signed in"
                 store.lastSyncMillis > 0L -> {
-                    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                     "Synced ${fmt.format(Date(store.lastSyncMillis))}"
                 }
                 else -> "Ready"
@@ -269,6 +269,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             val refreshIntent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
                 action = ACTION_MANUAL_REFRESH
                 setPackage(context.packageName)
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             }
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
