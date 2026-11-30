@@ -154,33 +154,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
 
         private fun buildRemoteViews(context: Context, statusOverride: String? = null): RemoteViews {
             val store = SessionStore(context)
-            val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers)
-
-            // Tapping the header title or body opens the companion app (kept separate from the refresh button)
-            val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val openAppPendingIntent = PendingIntent.getActivity(
-                context,
-                0,
-                openAppIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_header_left, openAppPendingIntent)
-            views.setOnClickPendingIntent(R.id.widget_body_container, openAppPendingIntent)
-
-            // Tapping the refresh button polls Alexa immediately
-            val refreshIntent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
-                action = ACTION_MANUAL_REFRESH
-                setPackage(context.packageName)
-            }
-            val refreshPendingIntent = PendingIntent.getBroadcast(
-                context,
-                1002,
-                refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
+            val nowMillis = System.currentTimeMillis()
 
             // Header subtitle (sync status)
             val subtitle = statusOverride ?: when {
@@ -193,52 +167,46 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 }
                 else -> "Ready"
             }
-            views.setTextViewText(R.id.widget_subtitle, subtitle)
 
-            // Hide all timer rows initially
-            val elapsedNow = SystemClock.elapsedRealtime()
-            for (i in ROW_CONTAINER_IDS.indices) {
-                views.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
-            }
-            views.setViewVisibility(R.id.timer_more_text, View.GONE)
-
-            // Auth / empty states
-            if (!store.demoModeEnabled && store.sessionExpired) {
-                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_empty_text,
+            // Determine whether we have active timers or an empty/auth state.
+            // Using a separate layout resource for empty states forces Android's launcher to
+            // inflate a fresh view hierarchy instead of reapplying over a stale Chronometer.
+            val emptyMessage: String? = when {
+                !store.demoModeEnabled && store.sessionExpired ->
                     "Amazon session expired.\nTap to sign in again."
-                )
-                return views
-            }
-
-            if (!store.demoModeEnabled && !store.isSignedIn) {
-                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_empty_text,
+                !store.demoModeEnabled && !store.isSignedIn ->
                     "Tap to sign in to Amazon\nor enable Demo Mode."
-                )
-                return views
+                else -> null
             }
 
-            val nowMillis = System.currentTimeMillis()
-            val timers = store.getCachedTimers().filterNot { it.isExpired(nowMillis) }
+            val timers = if (emptyMessage == null) {
+                store.getCachedTimers().filterNot { it.isExpired(nowMillis) }
+            } else {
+                emptyList()
+            }
 
-            if (timers.isEmpty()) {
-                for (i in ROW_CHRONO_IDS.indices) {
-                    views.setChronometer(ROW_CHRONO_IDS[i], elapsedNow, null, false)
-                }
-                views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
-                val emptyText = if (!store.lastError.isNullOrBlank()) {
+            if (emptyMessage != null || timers.isEmpty()) {
+                val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers_empty)
+                bindHeaderAndClicks(context, views, subtitle)
+                val message = emptyMessage ?: if (!store.lastError.isNullOrBlank()) {
                     "No active timers (${store.lastError})"
                 } else {
                     "No active Alexa timers"
                 }
-                views.setTextViewText(R.id.widget_empty_text, emptyText)
+                views.setTextViewText(R.id.widget_empty_text, message)
                 return views
             }
 
+            val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers)
+            bindHeaderAndClicks(context, views, subtitle)
+
+            // Hide empty text and all timer rows initially
+            val elapsedNow = SystemClock.elapsedRealtime()
             views.setViewVisibility(R.id.widget_empty_text, View.GONE)
+            for (i in ROW_CONTAINER_IDS.indices) {
+                views.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
+            }
+            views.setViewVisibility(R.id.timer_more_text, View.GONE)
 
             val visibleCount = minOf(timers.size, ROW_CONTAINER_IDS.size)
 
@@ -283,6 +251,33 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             }
 
             return views
+        }
+
+        private fun bindHeaderAndClicks(context: Context, views: RemoteViews, subtitle: String) {
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openAppPendingIntent = PendingIntent.getActivity(
+                context,
+                0,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_header_left, openAppPendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_body_container, openAppPendingIntent)
+
+            val refreshIntent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
+                action = ACTION_MANUAL_REFRESH
+                setPackage(context.packageName)
+            }
+            val refreshPendingIntent = PendingIntent.getBroadcast(
+                context,
+                1002,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
+            views.setTextViewText(R.id.widget_subtitle, subtitle)
         }
     }
 }
