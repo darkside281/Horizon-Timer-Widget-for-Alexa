@@ -54,17 +54,12 @@ object AlexaApiClient {
             debugLines.add(attempt.debugInfo)
 
             if (attempt is AlexaFetchResult.Success) {
-                if (attempt.timers.isNotEmpty() || baseEndpoint == endpoints.last()) {
-                    if (attempt.timers.isEmpty()) {
-                        debugLines.add(fetchDevicesSummary(region, cookieHeader, csrfToken))
-                    }
-                    return@withContext attempt.copy(debugInfo = debugLines.joinToString("\n---\n"))
-                }
-                // Got HTTP 200 with 0 timers on first host; try fallback host too just in case.
-                lastResult = attempt
-            } else {
-                lastResult = attempt
+                return@withContext attempt.copy(debugInfo = debugLines.joinToString("\n---\n"))
             }
+            if (attempt is AlexaFetchResult.AuthExpired) {
+                return@withContext attempt.copy(debugInfo = debugLines.joinToString("\n---\n"))
+            }
+            lastResult = attempt
         }
 
         val combinedDebug = debugLines.joinToString("\n---\n")

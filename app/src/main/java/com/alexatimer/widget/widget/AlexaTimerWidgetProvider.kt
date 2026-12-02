@@ -188,11 +188,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             if (emptyMessage != null || timers.isEmpty()) {
                 val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers_empty)
                 bindHeaderAndClicks(context, views, subtitle)
-                val message = emptyMessage ?: if (!store.lastError.isNullOrBlank()) {
-                    "No active timers (${store.lastError})"
-                } else {
-                    "No active Alexa timers"
-                }
+                val message = emptyMessage ?: "No active Alexa timers"
                 views.setTextViewText(R.id.widget_empty_text, message)
                 return views
             }
