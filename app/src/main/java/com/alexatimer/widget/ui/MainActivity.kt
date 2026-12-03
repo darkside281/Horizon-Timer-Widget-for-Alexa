@@ -4,7 +4,9 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.webkit.CookieManager
 import android.widget.Toast
@@ -606,6 +608,30 @@ private fun MainScreen() {
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
+
+                    val exactAlarmEnabled = remember(nowMillis) {
+                        TimerRefreshScheduler.canScheduleExact(context)
+                    }
+                    if (!exactAlarmEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(
+                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Enable Exact 00:00 Auto-Refresh")
+                        }
+                    } else {
+                        Text(
+                            text = "Auto-refresh at 00:00 enabled",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF2DD4BF)
+                        )
+                    }
 
                     Button(
                         onClick = {

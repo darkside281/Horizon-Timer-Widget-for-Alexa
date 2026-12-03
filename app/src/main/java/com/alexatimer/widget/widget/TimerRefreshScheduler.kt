@@ -14,6 +14,13 @@ import com.alexatimer.widget.data.TimerStatus
 object TimerRefreshScheduler {
 
     private const val REQUEST_CODE_POLL = 1001
+    private const val REQUEST_CODE_EXPIRY = 1003
+
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return alarmManager.canScheduleExactAlarms()
+    }
 
     fun schedule(context: Context) {
         val appContext = context.applicationContext
@@ -27,59 +34,74 @@ object TimerRefreshScheduler {
         }
 
         val store = SessionStore(appContext)
-        val pollIntervalMillis = store.pollIntervalMinutes * 60_000L
-        val nowMillis = System.currentTimeMillis()
-
-        // If a running timer will expire before the next poll, wake up right when it ends
-        // so the widget clears it immediately instead of counting into negative numbers.
-        val soonestExpiryDelay = store.getCachedTimers()
-            .filter { it.status == TimerStatus.RUNNING && it.endTimeMillis > nowMillis }
-            .minOfOrNull { it.endTimeMillis - nowMillis + 2_000L }
-
-        val delayMillis = if (soonestExpiryDelay != null && soonestExpiryDelay < pollIntervalMillis) {
-            soonestExpiryDelay.coerceAtLeast(3_000L)
-        } else {
-            pollIntervalMillis
-        }
-
-        val triggerAtElapsed = SystemClock.elapsedRealtime() + delayMillis
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pendingIntent = buildPollPendingIntent(appContext)
 
-        alarmManager.cancel(pendingIntent)
+        // 1. Schedule regular periodic background poll
+        val pollIntervalMillis = store.pollIntervalMinutes * 60_000L
+        val pollPendingIntent = buildPendingIntent(
+            appContext,
+            AlexaTimerWidgetProvider.ACTION_POLL_TIMERS,
+            REQUEST_CODE_POLL
+        )
+        alarmManager.cancel(pollPendingIntent)
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + pollIntervalMillis,
+            pollPendingIntent
+        )
 
-        val canScheduleExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            alarmManager.canScheduleExactAlarms()
+        // 2. Schedule dedicated exact wake-up right when the soonest running timer reaches 00:00
+        val expiryPendingIntent = buildPendingIntent(
+            appContext,
+            AlexaTimerWidgetProvider.ACTION_TIMER_EXPIRED,
+            REQUEST_CODE_EXPIRY
+        )
+        alarmManager.cancel(expiryPendingIntent)
 
-        if (soonestExpiryDelay != null && canScheduleExact) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                triggerAtElapsed,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                triggerAtElapsed,
-                pendingIntent
-            )
+        val nowMillis = System.currentTimeMillis()
+        val soonestEndMillis = store.getCachedTimers()
+            .filter { it.status == TimerStatus.RUNNING && it.endTimeMillis > nowMillis }
+            .minOfOrNull { it.endTimeMillis }
+
+        if (soonestEndMillis != null) {
+            val delayMillis = (soonestEndMillis - nowMillis + 1_000L).coerceAtLeast(1_500L)
+            val triggerAtElapsed = SystemClock.elapsedRealtime() + delayMillis
+            if (canScheduleExact(appContext)) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAtElapsed,
+                    expiryPendingIntent
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAtElapsed,
+                    expiryPendingIntent
+                )
+            }
         }
     }
 
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmManager.cancel(buildPollPendingIntent(appContext))
+        alarmManager.cancel(
+            buildPendingIntent(appContext, AlexaTimerWidgetProvider.ACTION_POLL_TIMERS, REQUEST_CODE_POLL)
+        )
+        alarmManager.cancel(
+            buildPendingIntent(appContext, AlexaTimerWidgetProvider.ACTION_TIMER_EXPIRED, REQUEST_CODE_EXPIRY)
+        )
     }
 
-    private fun buildPollPendingIntent(context: Context): PendingIntent {
+    private fun buildPendingIntent(context: Context, actionName: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, AlexaTimerWidgetProvider::class.java).apply {
-            action = AlexaTimerWidgetProvider.ACTION_POLL_TIMERS
+            action = actionName
             setPackage(context.packageName)
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         }
         return PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE_POLL,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

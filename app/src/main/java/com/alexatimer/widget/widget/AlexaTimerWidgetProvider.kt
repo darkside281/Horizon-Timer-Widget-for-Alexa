@@ -58,11 +58,14 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 TimerRefreshScheduler.schedule(context)
                 triggerAsyncRefresh(context)
             }
-            ACTION_POLL_TIMERS -> {
+            ACTION_POLL_TIMERS, ACTION_TIMER_EXPIRED -> {
                 // Immediately repaint from cache first so any just-expired timer disappears right at 00:00
                 updateAllWidgets(context)
                 TimerRefreshScheduler.schedule(context)
                 triggerAsyncRefresh(context)
+            }
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> {
+                TimerRefreshScheduler.schedule(context)
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 updateAllWidgets(context)
@@ -90,6 +93,7 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_MANUAL_REFRESH = "com.alexatimer.widget.ACTION_MANUAL_REFRESH"
         const val ACTION_POLL_TIMERS = "com.alexatimer.widget.ACTION_POLL_TIMERS"
+        const val ACTION_TIMER_EXPIRED = "com.alexatimer.widget.ACTION_TIMER_EXPIRED"
 
         private val ROW_CONTAINER_IDS = intArrayOf(
             R.id.timer_row_1,
