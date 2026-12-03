@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.view.View
@@ -48,6 +49,16 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
         if (store.isSignedIn && !store.demoModeEnabled) {
             triggerAsyncRefresh(context)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateAllWidgets(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -98,32 +109,44 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
         private val ROW_CONTAINER_IDS = intArrayOf(
             R.id.timer_row_1,
             R.id.timer_row_2,
-            R.id.timer_row_3
+            R.id.timer_row_3,
+            R.id.timer_row_4,
+            R.id.timer_row_5
         )
         private val ROW_DOT_IDS = intArrayOf(
             R.id.timer_dot_1,
             R.id.timer_dot_2,
-            R.id.timer_dot_3
+            R.id.timer_dot_3,
+            R.id.timer_dot_4,
+            R.id.timer_dot_5
         )
         private val ROW_LABEL_IDS = intArrayOf(
             R.id.timer_label_1,
             R.id.timer_label_2,
-            R.id.timer_label_3
+            R.id.timer_label_3,
+            R.id.timer_label_4,
+            R.id.timer_label_5
         )
         private val ROW_DEVICE_IDS = intArrayOf(
             R.id.timer_device_1,
             R.id.timer_device_2,
-            R.id.timer_device_3
+            R.id.timer_device_3,
+            R.id.timer_device_4,
+            R.id.timer_device_5
         )
         private val ROW_CHRONO_IDS = intArrayOf(
             R.id.timer_chrono_1,
             R.id.timer_chrono_2,
-            R.id.timer_chrono_3
+            R.id.timer_chrono_3,
+            R.id.timer_chrono_4,
+            R.id.timer_chrono_5
         )
         private val ROW_PAUSED_IDS = intArrayOf(
             R.id.timer_paused_1,
             R.id.timer_paused_2,
-            R.id.timer_paused_3
+            R.id.timer_paused_3,
+            R.id.timer_paused_4,
+            R.id.timer_paused_5
         )
 
         @Volatile
@@ -148,17 +171,38 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                     return
                 }
 
-                val views = buildRemoteViews(appContext, statusOverride)
-                manager.updateAppWidget(ids, views)
+                for (id in ids) {
+                    val options = manager.getAppWidgetOptions(id)
+                    val views = buildRemoteViews(appContext, statusOverride, options)
+                    manager.updateAppWidget(id, views)
+                }
                 lastUpdateStatus = "Pushed to ${ids.size} widget(s) at ${timeFmt.format(Date())}"
             } catch (e: Exception) {
                 lastUpdateStatus = "Error: ${e.javaClass.simpleName}: ${e.message}"
             }
         }
 
-        private fun buildRemoteViews(context: Context, statusOverride: String? = null): RemoteViews {
+        private fun buildRemoteViews(
+            context: Context,
+            statusOverride: String? = null,
+            options: Bundle? = null
+        ): RemoteViews {
             val store = SessionStore(context)
             val nowMillis = System.currentTimeMillis()
+            val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val maxWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
+            val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            val screenSmallestDp = context.resources.configuration.smallestScreenWidthDp
+            val isTabletWidget = maxOf(minWidthDp, maxWidthDp) >= 420 || screenSmallestDp >= 600
+            val maxRows = if (isTabletWidget) {
+                when {
+                    minHeightDp >= 340 -> 5
+                    minHeightDp >= 260 -> 4
+                    else -> 3
+                }
+            } else {
+                3
+            }
 
             // Header subtitle (sync status)
             val subtitle = statusOverride ?: when {
@@ -190,25 +234,36 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
             }
 
             if (emptyMessage != null || timers.isEmpty()) {
-                val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers_empty)
+                val emptyLayout = if (isTabletWidget) {
+                    R.layout.widget_alexa_timers_tablet_empty
+                } else {
+                    R.layout.widget_alexa_timers_empty
+                }
+                val views = RemoteViews(context.packageName, emptyLayout)
                 bindHeaderAndClicks(context, views, subtitle)
                 val message = emptyMessage ?: "No active Alexa timers"
                 views.setTextViewText(R.id.widget_empty_text, message)
                 return views
             }
 
-            val views = RemoteViews(context.packageName, R.layout.widget_alexa_timers)
+            val activeLayout = if (isTabletWidget) {
+                R.layout.widget_alexa_timers_tablet
+            } else {
+                R.layout.widget_alexa_timers
+            }
+            val views = RemoteViews(context.packageName, activeLayout)
             bindHeaderAndClicks(context, views, subtitle)
 
-            // Hide empty text and all timer rows initially
+            // Hide empty text and all available timer rows initially
             val elapsedNow = SystemClock.elapsedRealtime()
             views.setViewVisibility(R.id.widget_empty_text, View.GONE)
-            for (i in ROW_CONTAINER_IDS.indices) {
+            val layoutRowCapacity = if (isTabletWidget) 5 else 3
+            for (i in 0 until layoutRowCapacity) {
                 views.setViewVisibility(ROW_CONTAINER_IDS[i], View.GONE)
             }
             views.setViewVisibility(R.id.timer_more_text, View.GONE)
 
-            val visibleCount = minOf(timers.size, ROW_CONTAINER_IDS.size)
+            val visibleCount = minOf(timers.size, maxRows)
 
             for (i in 0 until visibleCount) {
                 val timer = timers[i]
@@ -241,8 +296,8 @@ class AlexaTimerWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            if (timers.size > ROW_CONTAINER_IDS.size) {
-                val extra = timers.size - ROW_CONTAINER_IDS.size
+            if (timers.size > visibleCount) {
+                val extra = timers.size - visibleCount
                 views.setViewVisibility(R.id.timer_more_text, View.VISIBLE)
                 views.setTextViewText(
                     R.id.timer_more_text,
