@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +69,6 @@ import com.alexatimer.widget.wear.data.WearUpdateCheckResult
 import com.alexatimer.widget.wear.sync.PhoneSyncClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -383,11 +381,6 @@ private fun WearAboutScreen(
     val listState = rememberScalingLazyListState()
     val focusRequester = rememberActiveFocusRequester()
 
-    var isDownloading by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableIntStateOf(0) }
-    var downloadStatus by remember { mutableStateOf("") }
-    var downloadedFile by remember { mutableStateOf<File?>(null) }
-
     val backgroundBrush = remember {
         Brush.verticalGradient(colors = listOf(BgTop, BgDark))
     }
@@ -439,9 +432,8 @@ private fun WearAboutScreen(
             item(key = "check_update_btn") {
                 CompactChip(
                     onClick = {
-                        if (!isCheckingUpdate && !isDownloading) {
+                        if (!isCheckingUpdate) {
                             onCheckingChanged(true)
-                            downloadStatus = ""
                             scope.launch {
                                 val res = WearGitHubUpdateChecker.checkForWearUpdate(appVersion)
                                 WearGitHubUpdateChecker.markAutoCheckRan(context)
@@ -488,71 +480,7 @@ private fun WearAboutScreen(
                     item(key = "update_details") {
                         StatusCard(
                             title = "Update ${res.latestVersion}",
-                            body = res.apkName
-                        )
-                    }
-                    item(key = "install_btn") {
-                        CompactChip(
-                            onClick = {
-                                if (isDownloading) return@CompactChip
-                                val existing = downloadedFile
-                                if (existing != null && existing.exists()) {
-                                    val launched = WearGitHubUpdateChecker.launchApkInstaller(context, existing)
-                                    downloadStatus = if (launched) {
-                                        "Installer opened"
-                                    } else {
-                                        "Allow unknown apps, then tap Install"
-                                    }
-                                    return@CompactChip
-                                }
-                                isDownloading = true
-                                downloadProgress = 0
-                                downloadStatus = "Downloading Wear APK..."
-                                scope.launch {
-                                    val result = WearGitHubUpdateChecker.downloadWearApk(
-                                        context = context,
-                                        downloadUrl = res.apkDownloadUrl,
-                                        onProgress = { pct -> downloadProgress = pct }
-                                    )
-                                    isDownloading = false
-                                    result.onSuccess { file ->
-                                        downloadedFile = file
-                                        val launched = WearGitHubUpdateChecker.launchApkInstaller(context, file)
-                                        downloadStatus = if (launched) {
-                                            "Installer opened"
-                                        } else {
-                                            "Allow unknown apps, then tap Install"
-                                        }
-                                    }.onFailure { err ->
-                                        downloadStatus = err.message ?: "Download failed"
-                                    }
-                                }
-                            },
-                            icon = if (isDownloading) {
-                                {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                        indicatorColor = BgDark
-                                    )
-                                }
-                            } else null,
-                            label = {
-                                val label = when {
-                                    isDownloading -> "Downloading $downloadProgress%"
-                                    downloadedFile != null -> "Install ${res.latestVersion}"
-                                    else -> "Download & Install"
-                                }
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            },
-                            colors = ChipDefaults.primaryChipColors(
-                                backgroundColor = AccentCyan,
-                                contentColor = BgDark
-                            )
+                            body = "${res.apkName}\nAvailable on GitHub Releases"
                         )
                     }
                 }
@@ -567,17 +495,6 @@ private fun WearAboutScreen(
                     }
                 }
                 null -> Unit
-            }
-
-            if (downloadStatus.isNotBlank()) {
-                item(key = "download_status") {
-                    Text(
-                        text = downloadStatus,
-                        color = TextMuted,
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
             }
 
             item(key = "back_btn") {
