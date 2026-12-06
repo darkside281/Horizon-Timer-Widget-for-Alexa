@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alexa Timers</string>
+    <string name="tile_label">Alexa Timers</string>
+    <string name="tile_description">Live Alexa countdown timers configured from your phone</string>
+    <string name="complication_label">Next Alexa Timer</string>
+</resources>

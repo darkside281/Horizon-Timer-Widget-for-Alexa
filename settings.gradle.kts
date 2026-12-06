@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AlexaTimerWidget"
-include(":app")
+include(":app", ":wear")

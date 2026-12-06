@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft background aurora -->
+    <path
+        android:pathData="M10,64 Q38,24 62,46 T100,32"
+        android:strokeAlpha="0.28"
+        android:strokeLineCap="round"
+        android:strokeWidth="5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="84"
+                android:endY="72"
+                android:startX="24"
+                android:startY="16"
+                android:type="linear">
+                <item android:color="#FF2DD4BF" android:offset="0.0" />
+                <item android:color="#FF38BDF8" android:offset="0.55" />
+                <item android:color="#FFA855F7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Timer dial backing & track ring -->
+    <path
+        android:fillAlpha="0.35"
+        android:fillColor="#FF090D1C"
+        android:pathData="M54,22 A24,24 0 1,0 54,70 A24,24 0 1,0 54,22 Z"
+        android:strokeAlpha="0.14"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5" />
+
+    <!-- Active countdown progress arc -->
+    <path
+        android:pathData="M54,22 A24,24 0 1,1 31,53"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.8">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="84"
+                android:endY="72"
+                android:startX="24"
+                android:startY="16"
+                android:type="linear">
+                <item android:color="#FF2DD4BF" android:offset="0.0" />
+                <item android:color="#FF38BDF8" android:offset="0.55" />
+                <item android:color="#FFA855F7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing progress head dot -->
+    <path
+        android:fillColor="#FF5EEAD4"
+        android:pathData="M31,49.6 A3.4,3.4 0 1,0 31,56.4 A3.4,3.4 0 1,0 31,49.6 Z" />
+
+    <!-- Clock hands -->
+    <path
+        android:pathData="M54,46 L54,32"
+        android:strokeColor="#FFF8FAFC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+    <path
+        android:pathData="M54,46 L64,51"
+        android:strokeColor="#FF38BDF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+    <path
+        android:fillColor="#FFF8FAFC"
+        android:pathData="M54,43.4 A2.6,2.6 0 1,0 54,48.6 A2.6,2.6 0 1,0 54,43.4 Z" />
+
+    <!-- Horizon mountains -->
+    <path
+        android:fillColor="#FF090D1C"
+        android:pathData="M0,88 L30,63 L52,78 L78,58 L108,82 L108,108 L0,108 Z" />
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#FF1E293B"
+        android:pathData="M30,63 L41,71 L25,82 Z" />
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#FF1E293B"
+        android:pathData="M78,58 L89,68 L71,79 Z" />
+</vector>

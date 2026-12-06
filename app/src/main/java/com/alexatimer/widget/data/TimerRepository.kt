@@ -1,6 +1,7 @@
 package com.alexatimer.widget.data
 
 import android.content.Context
+import com.alexatimer.widget.wear.WatchSyncManager
 import com.alexatimer.widget.widget.AlexaTimerWidgetProvider
 import com.alexatimer.widget.widget.TimerRefreshScheduler
 
@@ -11,12 +12,14 @@ object TimerRepository {
         if (store.demoModeEnabled) {
             val sample = AlexaTimer.sampleTimers()
             AlexaTimerWidgetProvider.updateAllWidgets(context)
+            WatchSyncManager.pushStateToWatch(context)
             return AlexaFetchResult.Success(sample)
         }
 
         val cookies = store.cookieHeader
         if (cookies.isNullOrBlank()) {
             AlexaTimerWidgetProvider.updateAllWidgets(context)
+            WatchSyncManager.pushStateToWatch(context)
             return AlexaFetchResult.AuthExpired("Not signed in")
         }
 
@@ -51,6 +54,7 @@ object TimerRepository {
                 }
                 store.saveCachedTimers(enrichedTimers)
                 AlexaTimerWidgetProvider.updateAllWidgets(context)
+                WatchSyncManager.pushStateToWatch(context)
                 TimerRefreshScheduler.schedule(context)
                 return result.copy(timers = enrichedTimers)
             }
@@ -64,6 +68,7 @@ object TimerRepository {
         }
 
         AlexaTimerWidgetProvider.updateAllWidgets(context)
+        WatchSyncManager.pushStateToWatch(context)
         return result
     }
 }

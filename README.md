@@ -22,6 +22,7 @@ Every feature in Horizon Timer Widget for Alexa is unlocked from day one with no
 - **Paused & Multi-Timer Support** — Clearly distinguishes running vs. paused timers and shows an overflow count when more than 3 timers are active.
 - **One-Tap Refresh & Configurable Sync** — Tap the refresh icon directly on the widget for instant updates, or pick a background sync interval (`1m`, `2m`, `5m`, `15m`).
 - **Demo Mode & One-Tap Pinning** — Preview sample timers on your home screen before signing in, and pin the widget directly from the companion app.
+- **Pixel Watch / Wear OS Companion** — Includes a Wear OS app, live-ticking Tile, and Watch Face Complication synced automatically from the phone app over Google's Wear OS Data Layer, with phone-side controls for tile timer limit, Echo device names, and finish times.
 - **Manual GitHub Update Checker** — Check for newer releases from the **About** screen only when you tap **Check for Updates** — never automatically in the background.
 
 ---
@@ -39,10 +40,10 @@ Every feature in Horizon Timer Widget for Alexa is unlocked from day one with no
 Requires **Android SDK (API 36)** and **JDK 17**:
 
 ```bash
-./gradlew assembleDebug
+./gradlew :app:assembleDebug :wear:assembleRelease
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The phone APK is generated at `app/build/outputs/apk/debug/app-debug.apk` and the Wear OS APK at `wear/build/outputs/apk/release/wear-release.apk`.
 
 ---
 

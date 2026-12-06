@@ -63,6 +63,24 @@ class SessionStore(context: Context) {
             prefs.edit().putBoolean(KEY_SESSION_EXPIRED, value).apply()
         }
 
+    var watchMaxTileTimers: Int
+        get() = prefs.getInt(KEY_WATCH_MAX_TILE_TIMERS, 3).coerceIn(1, 3)
+        set(value) {
+            prefs.edit().putInt(KEY_WATCH_MAX_TILE_TIMERS, value.coerceIn(1, 3)).apply()
+        }
+
+    var watchShowDeviceName: Boolean
+        get() = prefs.getBoolean(KEY_WATCH_SHOW_DEVICE_NAME, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WATCH_SHOW_DEVICE_NAME, value).apply()
+        }
+
+    var watchShowFinishTime: Boolean
+        get() = prefs.getBoolean(KEY_WATCH_SHOW_FINISH_TIME, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WATCH_SHOW_FINISH_TIME, value).apply()
+        }
+
     val isSignedIn: Boolean
         get() = !cookieHeader.isNullOrBlank() && !sessionExpired
 
@@ -138,5 +156,8 @@ class SessionStore(context: Context) {
         private const val KEY_LAST_ERROR = "last_error"
         private const val KEY_LAST_DEBUG_INFO = "last_debug_info"
         private const val KEY_SESSION_EXPIRED = "session_expired"
+        private const val KEY_WATCH_MAX_TILE_TIMERS = "watch_max_tile_timers"
+        private const val KEY_WATCH_SHOW_DEVICE_NAME = "watch_show_device_name"
+        private const val KEY_WATCH_SHOW_FINISH_TIME = "watch_show_finish_time"
     }
 }

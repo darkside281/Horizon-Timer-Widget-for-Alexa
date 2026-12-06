@@ -83,6 +83,7 @@ import com.alexatimer.widget.data.SessionStore
 import com.alexatimer.widget.data.TimerRepository
 import com.alexatimer.widget.data.TimerStatus
 import com.alexatimer.widget.data.UpdateCheckResult
+import com.alexatimer.widget.wear.WatchSyncManager
 import com.alexatimer.widget.widget.AlexaTimerWidgetProvider
 import com.alexatimer.widget.widget.TimerRefreshScheduler
 import kotlinx.coroutines.delay
@@ -141,6 +142,12 @@ private fun MainScreen() {
     var showAbout by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    var watchMaxTileTimers by remember { mutableIntStateOf(store.watchMaxTileTimers) }
+    var watchShowDeviceName by remember { mutableStateOf(store.watchShowDeviceName) }
+    var watchShowFinishTime by remember { mutableStateOf(store.watchShowFinishTime) }
+    var connectedWatches by remember { mutableStateOf<List<String>>(emptyList()) }
+    var isSyncingWatch by remember { mutableStateOf(false) }
+    var watchSyncMessage by remember { mutableStateOf("") }
 
     val appVersion = remember(context) {
         runCatching {
@@ -181,7 +188,13 @@ private fun MainScreen() {
         reloadFromStore()
         if (store.isSignedIn) {
             statusText = "Signed in to ${store.region.displayName}"
+            WatchSyncManager.pushStateToWatchAsync(context)
         }
+    }
+
+    // Check connected Wear OS watches on launch
+    LaunchedEffect(Unit) {
+        connectedWatches = WatchSyncManager.getConnectedWatchNames(context)
     }
 
     // 1-second ticker to update countdown preview in the companion app
@@ -467,6 +480,7 @@ private fun MainScreen() {
                                     CookieManager.getInstance().removeAllCookies(null)
                                     CookieManager.getInstance().flush()
                                     AlexaTimerWidgetProvider.updateAllWidgets(context)
+                                    WatchSyncManager.pushStateToWatchAsync(context)
                                     reloadFromStore()
                                     statusText = "Signed out"
                                 }
@@ -574,7 +588,7 @@ private fun MainScreen() {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Demo Mode", style = MaterialTheme.typography.bodyLarge)
@@ -591,6 +605,7 @@ private fun MainScreen() {
                                 store.demoModeEnabled = enabled
                                 timers = store.getCachedTimers()
                                 AlexaTimerWidgetProvider.updateAllWidgets(context)
+                                WatchSyncManager.pushStateToWatchAsync(context)
                             }
                         )
                     }
@@ -658,6 +673,155 @@ private fun MainScreen() {
                     ) {
                         Text("Add Widget to Home Screen")
                     }
+                }
+            }
+
+            // Pixel Watch / Wear OS Companion Card
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xCC090D1C),
+                    contentColor = Color(0xFFF8FAFC)
+                ),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(18.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Pixel Watch / Wear OS",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    val watchConnected = connectedWatches.isNotEmpty()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(if (watchConnected) Color(0xFF2DD4BF) else Color(0xFF94A3B8))
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (watchConnected) {
+                                "Connected: ${connectedWatches.joinToString(", ")}"
+                            } else {
+                                "No Wear OS watch currently connected"
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    Text(
+                        text = "Watch Tile Timer Limit",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2, 3).forEach { count ->
+                            FilterChip(
+                                selected = watchMaxTileTimers == count,
+                                onClick = {
+                                    watchMaxTileTimers = count
+                                    store.watchMaxTileTimers = count
+                                    WatchSyncManager.pushStateToWatchAsync(context)
+                                    watchSyncMessage = "Tile limit updated to $count"
+                                },
+                                label = { Text("$count ${if (count == 1) "timer" else "timers"}") }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Show Echo Device Name", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "Display speaker name (e.g. Kitchen) on the watch Tile and app",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = watchShowDeviceName,
+                            onCheckedChange = { enabled ->
+                                watchShowDeviceName = enabled
+                                store.watchShowDeviceName = enabled
+                                WatchSyncManager.pushStateToWatchAsync(context)
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Show Finish Time", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "Show exact end clock time alongside each watch countdown",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = watchShowFinishTime,
+                            onCheckedChange = { enabled ->
+                                watchShowFinishTime = enabled
+                                store.watchShowFinishTime = enabled
+                                WatchSyncManager.pushStateToWatchAsync(context)
+                            }
+                        )
+                    }
+
+                    if (watchSyncMessage.isNotBlank()) {
+                        Text(
+                            text = watchSyncMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF38BDF8)
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            if (!isSyncingWatch) {
+                                isSyncingWatch = true
+                                watchSyncMessage = "Syncing to watch..."
+                                scope.launch {
+                                    connectedWatches = WatchSyncManager.getConnectedWatchNames(context)
+                                    val ok = WatchSyncManager.pushStateToWatch(context)
+                                    watchSyncMessage = if (ok) {
+                                        if (connectedWatches.isNotEmpty()) {
+                                            "Synced settings & timers to ${connectedWatches.first()}"
+                                        } else {
+                                            "Queued sync — will deliver when watch reconnects"
+                                        }
+                                    } else {
+                                        "Wear OS Data Layer unavailable on this device"
+                                    }
+                                    isSyncingWatch = false
+                                }
+                            }
+                        },
+                        enabled = !isSyncingWatch,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (isSyncingWatch) "Syncing to Watch..." else "Sync to Watch Now")
+                    }
+
+                    Text(
+                        text = "Tip: Add the Horizon Alexa Timers Tile in the Google Watch app (Tiles -> +) or swipe on your Pixel Watch.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF94A3B8)
+                    )
                 }
             }
         }
