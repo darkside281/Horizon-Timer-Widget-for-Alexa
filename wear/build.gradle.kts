@@ -18,7 +18,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             // Sign with debug key so it matches the sideloaded phone app for Wear OS Data Layer sync
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
