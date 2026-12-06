@@ -3,7 +3,6 @@ package com.alexatimer.widget.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
@@ -22,13 +21,13 @@ sealed class UpdateCheckResult {
 object GitHubUpdateChecker {
 
     const val REPO_URL = "https://github.com/darkside281/Horizon-Timer-Widget-for-Alexa"
-    private const val LATEST_RELEASE_API =
-        "https://api.github.com/repos/darkside281/Horizon-Timer-Widget-for-Alexa/releases/latest"
+    private const val RELEASES_API =
+        "https://api.github.com/repos/darkside281/Horizon-Timer-Widget-for-Alexa/releases?per_page=15"
 
     suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+            connection = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
@@ -44,36 +43,50 @@ object GitHubUpdateChecker {
                 return@withContext UpdateCheckResult.Error("GitHub returned HTTP $code")
             }
 
-            val json = JSONObject(body)
-            val tagName = json.optString("tag_name", "").trim()
-            val releasePageUrl = json.optString("html_url", "$REPO_URL/releases").trim()
-            val assets = json.optJSONArray("assets") ?: JSONArray()
+            val releases = JSONArray(body)
+            val currentClean = currentVersion.removePrefix("v").removePrefix("V")
 
-            var apkUrl: String? = null
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val name = asset.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true) &&
-                    !name.contains("wear", ignoreCase = true) &&
-                    !name.contains("watch", ignoreCase = true)
-                ) {
-                    apkUrl = asset.optString("browser_download_url", "").takeIf { it.isNotBlank() }
-                    break
+            // Find the newest non-draft/non-prerelease GitHub release that contains a Phone APK
+            // (skipping Wear-only releases that only attach a wear/watch APK).
+            for (r in 0 until releases.length()) {
+                val release = releases.optJSONObject(r) ?: continue
+                if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) {
+                    continue
+                }
+
+                val assets = release.optJSONArray("assets") ?: JSONArray()
+                var phoneApkUrl: String? = null
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true) &&
+                        !name.contains("wear", ignoreCase = true) &&
+                        !name.contains("watch", ignoreCase = true)
+                    ) {
+                        phoneApkUrl = asset.optString("browser_download_url", "").takeIf { it.isNotBlank() }
+                        break
+                    }
+                }
+
+                // Skip releases without a Phone APK (e.g. Wear OS-only releases)
+                if (phoneApkUrl == null) continue
+
+                val tagName = release.optString("tag_name", "").trim()
+                val releasePageUrl = release.optString("html_url", "$REPO_URL/releases").trim()
+                val latestClean = tagName.removePrefix("v").removePrefix("V")
+
+                return@withContext if (latestClean.isNotEmpty() && isNewerVersion(latestClean, currentClean)) {
+                    UpdateCheckResult.UpdateAvailable(
+                        latestVersion = tagName.ifBlank { latestClean },
+                        apkDownloadUrl = phoneApkUrl,
+                        releasePageUrl = releasePageUrl
+                    )
+                } else {
+                    UpdateCheckResult.UpToDate(currentVersion)
                 }
             }
 
-            val latestClean = tagName.removePrefix("v").removePrefix("V")
-            val currentClean = currentVersion.removePrefix("v").removePrefix("V")
-
-            if (latestClean.isNotEmpty() && isNewerVersion(latestClean, currentClean)) {
-                UpdateCheckResult.UpdateAvailable(
-                    latestVersion = tagName.ifBlank { latestClean },
-                    apkDownloadUrl = apkUrl,
-                    releasePageUrl = releasePageUrl
-                )
-            } else {
-                UpdateCheckResult.UpToDate(currentVersion)
-            }
+            UpdateCheckResult.UpToDate(currentVersion)
         } catch (e: Exception) {
             UpdateCheckResult.Error(e.message ?: "Unable to check GitHub for updates")
         } finally {
