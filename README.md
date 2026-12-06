@@ -29,9 +29,34 @@ Every feature in Horizon Timer Widget for Alexa is unlocked from day one with no
 
 ## Download & Setup
 
-1. Download the latest APK from [**Releases**](https://github.com/darkside281/Horizon-Timer-Widget-for-Alexa/releases/latest) and sideload it on your Android device.
+### Phone / Tablet
+1. Download `HorizonTimerWidgetForAlexa.apk` from [**Releases**](https://github.com/darkside281/Horizon-Timer-Widget-for-Alexa/releases/latest) and sideload it on your Android device.
 2. Open **Horizon Timer Widget for Alexa**, select your **Amazon Region**, and tap **Sign In to Amazon** (tap **Verify & Save** once signed in if it doesn't auto-save).
 3. Tap **Add Widget to Home Screen** (or long-press your home screen → **Widgets** → **Horizon Timer Widget for Alexa**).
+
+### Pixel Watch / Wear OS
+Install the phone app first (the watch syncs timers from your phone over the Wear OS Data Layer), then sideload `HorizonTimerWidgetForAlexa-WearOS.apk` onto your watch over Wi-Fi using ADB:
+
+1. **Enable Wireless Debugging on your watch:**
+   - Open **Settings → System → About → Versions** and tap **Build number** 7 times to unlock Developer options.
+   - Go back to **Settings → Developer options**, turn on **ADB debugging** and **Wireless debugging** (ensure your watch and PC are on the same Wi-Fi network).
+2. **Pair your watch (first time only):**
+   - Tap **Wireless debugging → Pair new device** on the watch to see the pairing IP/port and 6-digit code.
+   - On your PC, run:
+     ```bash
+     adb pair <watch-ip>:<pairing-port> <6-digit-code>
+     ```
+3. **Connect and install the Wear OS APK:**
+   - Note the main IP and port shown on the **Wireless debugging** screen, then run:
+     ```bash
+     adb connect <watch-ip>:<connect-port>
+     adb -s <watch-ip>:<connect-port> install -r HorizonTimerWidgetForAlexa-WearOS.apk
+     ```
+   - *(Tip: You can also sideload directly from your Android phone without a PC using apps like **Wear Installer 2** or **Bugjaeger**.)*
+4. **Add the Tile / Complication & sync:**
+   - Open **Horizon Timer Widget for Alexa** on your phone and tap **Sync to Watch** in the **Pixel Watch / Wear OS** card.
+   - On your watch, add the **Horizon Timers** Tile or Watch Face Complication.
+   - Turn **Wireless debugging** back off on the watch when finished to save battery.
 
 ---
 
