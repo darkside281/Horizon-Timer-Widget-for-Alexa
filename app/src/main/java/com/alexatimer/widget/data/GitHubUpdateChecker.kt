@@ -53,7 +53,10 @@ object GitHubUpdateChecker {
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true)) {
+                if (name.endsWith(".apk", ignoreCase = true) &&
+                    !name.contains("wear", ignoreCase = true) &&
+                    !name.contains("watch", ignoreCase = true)
+                ) {
                     apkUrl = asset.optString("browser_download_url", "").takeIf { it.isNotBlank() }
                     break
                 }

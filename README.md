@@ -30,7 +30,7 @@ Every feature in Horizon Timer Widget for Alexa is unlocked from day one with no
 ## Download & Setup
 
 ### Phone / Tablet
-1. Download `HorizonTimerWidgetForAlexa.apk` from [**Releases**](https://github.com/darkside281/Horizon-Timer-Widget-for-Alexa/releases/latest) and sideload it on your Android device.
+1. Download `HorizonTimerWidgetForAlexa-Phone.apk` from [**Releases**](https://github.com/darkside281/Horizon-Timer-Widget-for-Alexa/releases/latest) and sideload it on your Android device.
 2. Open **Horizon Timer Widget for Alexa**, select your **Amazon Region**, and tap **Sign In to Amazon** (tap **Verify & Save** once signed in if it doesn't auto-save).
 3. Tap **Add Widget to Home Screen** (or long-press your home screen → **Widgets** → **Horizon Timer Widget for Alexa**).
 
