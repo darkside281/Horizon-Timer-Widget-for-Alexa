@@ -3,6 +3,7 @@ package com.alexatimer.widget.wear.ui
 import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,9 +65,12 @@ import androidx.wear.compose.material.VignettePosition
 import com.alexatimer.widget.wear.data.WatchStateStore
 import com.alexatimer.widget.wear.data.WatchTimer
 import com.alexatimer.widget.wear.data.WatchTimerStatus
+import com.alexatimer.widget.wear.data.WearGitHubUpdateChecker
+import com.alexatimer.widget.wear.data.WearUpdateCheckResult
 import com.alexatimer.widget.wear.sync.PhoneSyncClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,15 +91,60 @@ class MainActivity : ComponentActivity() {
         WatchStateStore.load(this)
         setContent {
             MaterialTheme {
-                WearTimersScreen()
+                WearAppRoot()
             }
         }
     }
 }
 
+@Composable
+private fun WearAppRoot() {
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.4.2"
+        }.getOrDefault("1.4.2")
+    }
+
+    var showAbout by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<WearUpdateCheckResult?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+
+    // Automatic Wear-only update check on launch (throttled to every 6 hours)
+    LaunchedEffect(Unit) {
+        if (WearGitHubUpdateChecker.shouldRunAutoCheck(context)) {
+            WearGitHubUpdateChecker.markAutoCheckRan(context)
+            val result = WearGitHubUpdateChecker.checkForWearUpdate(appVersion)
+            if (result is WearUpdateCheckResult.UpdateAvailable) {
+                updateResult = result
+            }
+        }
+    }
+
+    if (showAbout) {
+        BackHandler { showAbout = false }
+        WearAboutScreen(
+            appVersion = appVersion,
+            updateResult = updateResult,
+            isCheckingUpdate = isCheckingUpdate,
+            onUpdateResultChanged = { updateResult = it },
+            onCheckingChanged = { isCheckingUpdate = it },
+            onBack = { showAbout = false }
+        )
+    } else {
+        WearTimersScreen(
+            availableUpdate = updateResult as? WearUpdateCheckResult.UpdateAvailable,
+            onOpenAbout = { showAbout = true }
+        )
+    }
+}
+
 @OptIn(ExperimentalWearFoundationApi::class)
 @Composable
-private fun WearTimersScreen() {
+private fun WearTimersScreen(
+    availableUpdate: WearUpdateCheckResult.UpdateAvailable?,
+    onOpenAbout: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val watchState by WatchStateStore.state.collectAsState()
@@ -103,7 +153,6 @@ private fun WearTimersScreen() {
 
     var isSyncing by remember { mutableStateOf(false) }
     var syncHint by remember { mutableStateOf("") }
-    // Only ticks when the soonest running timer actually expires (never every second!)
     var expiryCheckMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val backgroundBrush = remember {
@@ -115,7 +164,6 @@ private fun WearTimersScreen() {
         PhoneSyncClient.pullLatestFromDataLayer(context)
     }
 
-    // Clear syncing state the instant updated data arrives from the phone
     LaunchedEffect(watchState.lastSyncMillis, watchState.timers) {
         if (isSyncing) {
             isSyncing = false
@@ -124,7 +172,6 @@ private fun WearTimersScreen() {
         expiryCheckMillis = System.currentTimeMillis()
     }
 
-    // Schedule a single wakeup right when the soonest running timer reaches 00:00
     val liveTimers = remember(watchState.timers, expiryCheckMillis) {
         watchState.timers.filterNot { it.isExpired(expiryCheckMillis) }
     }
@@ -185,6 +232,25 @@ private fun WearTimersScreen() {
                         color = TextMuted,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            if (availableUpdate != null) {
+                item(key = "update_banner") {
+                    CompactChip(
+                        onClick = onOpenAbout,
+                        label = {
+                            Text(
+                                text = "Update ${availableUpdate.latestVersion}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        colors = ChipDefaults.primaryChipColors(
+                            backgroundColor = AccentCyan,
+                            contentColor = BgDark
+                        )
                     )
                 }
             }
@@ -250,7 +316,6 @@ private fun WearTimersScreen() {
                                     syncHint = "Phone not connected"
                                     isSyncing = false
                                 } else {
-                                    // Timeout fallback if phone is unreachable or unchanged
                                     delay(5_000L)
                                     if (isSyncing) {
                                         isSyncing = false
@@ -279,6 +344,250 @@ private fun WearTimersScreen() {
                     colors = ChipDefaults.secondaryChipColors(
                         backgroundColor = CardDark,
                         contentColor = AccentCyan
+                    )
+                )
+            }
+
+            item(key = "about") {
+                CompactChip(
+                    onClick = onOpenAbout,
+                    label = {
+                        Text(
+                            text = if (availableUpdate != null) "About • Update" else "About",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    colors = ChipDefaults.secondaryChipColors(
+                        backgroundColor = CardDark,
+                        contentColor = TextMuted
+                    )
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalWearFoundationApi::class)
+@Composable
+private fun WearAboutScreen(
+    appVersion: String,
+    updateResult: WearUpdateCheckResult?,
+    isCheckingUpdate: Boolean,
+    onUpdateResultChanged: (WearUpdateCheckResult?) -> Unit,
+    onCheckingChanged: (Boolean) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberScalingLazyListState()
+    val focusRequester = rememberActiveFocusRequester()
+
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableIntStateOf(0) }
+    var downloadStatus by remember { mutableStateOf("") }
+    var downloadedFile by remember { mutableStateOf<File?>(null) }
+
+    val backgroundBrush = remember {
+        Brush.verticalGradient(colors = listOf(BgTop, BgDark))
+    }
+
+    Scaffold(
+        timeText = { TimeText() },
+        vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) }
+    ) {
+        ScalingLazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundBrush)
+                .rotaryScrollable(
+                    behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = focusRequester
+                ),
+            state = listState,
+            autoCentering = AutoCenteringParams(itemIndex = 0),
+            contentPadding = PaddingValues(top = 26.dp, bottom = 36.dp, start = 10.dp, end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item(key = "about_header") {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Horizon Alexa",
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Wear OS v$appVersion",
+                        color = AccentCyan,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            item(key = "about_info") {
+                StatusCard(
+                    title = "Wear Companion",
+                    body = "Live Echo timers synced from your phone. Auto-updater only checks Wear APKs."
+                )
+            }
+
+            item(key = "check_update_btn") {
+                CompactChip(
+                    onClick = {
+                        if (!isCheckingUpdate && !isDownloading) {
+                            onCheckingChanged(true)
+                            downloadStatus = ""
+                            scope.launch {
+                                val res = WearGitHubUpdateChecker.checkForWearUpdate(appVersion)
+                                WearGitHubUpdateChecker.markAutoCheckRan(context)
+                                onUpdateResultChanged(res)
+                                onCheckingChanged(false)
+                            }
+                        }
+                    },
+                    icon = if (isCheckingUpdate) {
+                        {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                indicatorColor = AccentCyan
+                            )
+                        }
+                    } else null,
+                    label = {
+                        Text(
+                            text = if (isCheckingUpdate) "Checking..." else "Check Updates",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    colors = ChipDefaults.secondaryChipColors(
+                        backgroundColor = CardDark,
+                        contentColor = AccentCyan
+                    )
+                )
+            }
+
+            when (val res = updateResult) {
+                is WearUpdateCheckResult.UpToDate -> {
+                    item(key = "up_to_date") {
+                        Text(
+                            text = "Up to date (v${res.currentVersion})",
+                            color = AccentTeal,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                is WearUpdateCheckResult.UpdateAvailable -> {
+                    item(key = "update_details") {
+                        StatusCard(
+                            title = "Update ${res.latestVersion}",
+                            body = res.apkName
+                        )
+                    }
+                    item(key = "install_btn") {
+                        CompactChip(
+                            onClick = {
+                                if (isDownloading) return@CompactChip
+                                val existing = downloadedFile
+                                if (existing != null && existing.exists()) {
+                                    val launched = WearGitHubUpdateChecker.launchApkInstaller(context, existing)
+                                    downloadStatus = if (launched) {
+                                        "Installer opened"
+                                    } else {
+                                        "Allow unknown apps, then tap Install"
+                                    }
+                                    return@CompactChip
+                                }
+                                isDownloading = true
+                                downloadProgress = 0
+                                downloadStatus = "Downloading Wear APK..."
+                                scope.launch {
+                                    val result = WearGitHubUpdateChecker.downloadWearApk(
+                                        context = context,
+                                        downloadUrl = res.apkDownloadUrl,
+                                        onProgress = { pct -> downloadProgress = pct }
+                                    )
+                                    isDownloading = false
+                                    result.onSuccess { file ->
+                                        downloadedFile = file
+                                        val launched = WearGitHubUpdateChecker.launchApkInstaller(context, file)
+                                        downloadStatus = if (launched) {
+                                            "Installer opened"
+                                        } else {
+                                            "Allow unknown apps, then tap Install"
+                                        }
+                                    }.onFailure { err ->
+                                        downloadStatus = err.message ?: "Download failed"
+                                    }
+                                }
+                            },
+                            icon = if (isDownloading) {
+                                {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        indicatorColor = BgDark
+                                    )
+                                }
+                            } else null,
+                            label = {
+                                val label = when {
+                                    isDownloading -> "Downloading $downloadProgress%"
+                                    downloadedFile != null -> "Install ${res.latestVersion}"
+                                    else -> "Download & Install"
+                                }
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            colors = ChipDefaults.primaryChipColors(
+                                backgroundColor = AccentCyan,
+                                contentColor = BgDark
+                            )
+                        )
+                    }
+                }
+                is WearUpdateCheckResult.Error -> {
+                    item(key = "update_error") {
+                        Text(
+                            text = res.message,
+                            color = AccentAmber,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                null -> Unit
+            }
+
+            if (downloadStatus.isNotBlank()) {
+                item(key = "download_status") {
+                    Text(
+                        text = downloadStatus,
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            item(key = "back_btn") {
+                Spacer(modifier = Modifier.height(2.dp))
+                CompactChip(
+                    onClick = onBack,
+                    label = { Text("Back", fontSize = 12.sp) },
+                    colors = ChipDefaults.secondaryChipColors(
+                        backgroundColor = CardDark,
+                        contentColor = TextPrimary
                     )
                 )
             }
@@ -386,7 +695,6 @@ private fun LiveCountdownText(timer: WatchTimer) {
                 val remaining = timer.currentRemainingMillis(now)
                 displayText = WatchTimer.formatDuration(remaining)
                 if (remaining <= 0L) break
-                // Align next tick cleanly to the second boundary
                 val delayMs = (remaining % 1_000L).let { if (it in 1L..999L) it else 1_000L }
                 delay(delayMs)
             }
